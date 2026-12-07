@@ -1,0 +1,37 @@
+{
+  "label": "Research Wire",
+  "speed_seconds": 45,
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "items": [
+    {
+      "id": "overnight-vs-daytime",
+      "tag": "Overnight Edge",
+      "text": "SPY close-to-open returned +7.7%/yr after costs vs -2.0%/yr daytime (1993-2026)",
+      "active": true
+    },
+    {
+      "id": "sma-200-filter",
+      "tag": "200-Day Filter",
+      "text": "Holding overnight only above the 200-day average earned +7.3%/yr with worst drawdown capped at -14%",
+      "active": true
+    },
+    {
+      "id": "mes-recent-2yr",
+      "tag": "MES 2-Year Study",
+      "text": "MES averaged +1.32 and +3.60 pts overnight over the last two years, closing higher on 57% of nights",
+      "active": true
+    },
+    {
+      "id": "opening-range-fade",
+      "tag": "Opening Range",
+      "text": "78% of first 09:30-09:45 ET range breakouts fell back inside the range within 15 minutes (248 MES sessions)",
+      "active": true
+    },
+    {
+      "id": "daytime-replay-note",
+      "tag": "Risk Discipline",
+      "text": "All 6 legacy daytime setups were negative after $3.74 round-trip MES costs and remain disabled",
+      "active": true
+    }
+  ]
+}

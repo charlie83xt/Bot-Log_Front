@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { Heart, Share2 } from 'lucide-react';
 import { useFeed } from './hooks/useFeed';
 import { useJson } from './hooks/useJson';
-import type { MarketSnapshot, ResearchStats, Scorecard, SupportInfo } from './types/feed';
+import type { MarketSnapshot, NewsSnapshot, Scorecard, SupportInfo, TickerConfig } from './types/feed';
 import { ScorecardPanel } from './components/ScorecardPanel';
 import { MarketPanel } from './components/MarketPanel';
 import { FeedList } from './components/FeedList';
-import { StatsPanel } from './components/StatsPanel';
+import { NewsCanvas } from './components/NewsCanvas';
+import { TickerBanner } from './components/TickerBanner';
 import { SupportModal } from './components/SupportModal';
 
 export default function App() {
   const feed = useFeed();
   const market = useJson<MarketSnapshot>('/api/market', 60_000);
-  const stats = useJson<ResearchStats>('/api/stats');
+  const news = useJson<NewsSnapshot>('/api/news', 300_000);
+  const ticker = useJson<TickerConfig>('/api/ticker', 120_000);
   const scorecard = useJson<Scorecard>('/api/scorecard', 300_000);
   const support = useJson<SupportInfo>('/api/support');
   const [showSupport, setShowSupport] = useState(false);
@@ -56,6 +58,8 @@ export default function App() {
         </div>
       </header>
 
+      <TickerBanner ticker={ticker.data} />
+
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-5 lg:grid-cols-5">
         <div className="min-w-0 space-y-4 lg:col-span-3">
           <MarketPanel m={market.data} error={market.error} />
@@ -63,7 +67,12 @@ export default function App() {
           <FeedList items={feed.items} live={feed.live} delay={feed.delay} error={feed.error} />
         </div>
         <div className="min-w-0 lg:col-span-2">
-          <StatsPanel stats={stats.data} />
+          <NewsCanvas
+            news={news.data}
+            error={news.error}
+            loading={news.loading}
+            onRefresh={() => void news.reload('/api/news?refresh=1')}
+          />
         </div>
       </main>
 

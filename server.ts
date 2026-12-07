@@ -20,6 +20,8 @@ import { narrate } from './server/narrate.ts';
 import { eventExists, insertEvent, latestPublic, storageKind, type FeedRow } from './server/store.ts';
 import { getSnapshot, marketConfigured } from './server/market.ts';
 import { getScorecard } from './server/scorecard.ts';
+import { getNews } from './server/news.ts';
+import { getTicker } from './server/ticker.ts';
 import { siteUrl, supportInfo } from './server/site.ts';
 import { keyCanWrite, keyKind, sbGet } from './server/supabase.ts';
 import { countVisit } from './server/visits.ts';
@@ -260,6 +262,31 @@ app.get('/api/stats', (_req, res) => {
 app.get('/api/support', (_req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=600');
   res.json(supportInfo());
+});
+
+app.get('/api/news', rateLimit(30), async (req, res) => {
+  try {
+    const force = req.query.refresh === '1';
+    const topic = req.query.topic === 'sp500' || req.query.topic === 'solana' ? req.query.topic : 'all';
+    const snap = await getNews(force);
+    const articles = topic === 'all' ? snap.articles : snap.articles.filter((a) => a.topic === topic);
+    res.setHeader('Cache-Control', force ? 'no-store' : 'public, max-age=120');
+    res.json({ ...snap, articles });
+  } catch (err) {
+    console.error('news fetch failed:', (err as Error).message);
+    res.status(502).json({ error: 'news feed unavailable' });
+  }
+});
+
+app.get('/api/ticker', rateLimit(60), async (_req, res) => {
+  try {
+    const data = await getTicker(false);
+    res.setHeader('Cache-Control', 'public, max-age=15');
+    res.json(data);
+  } catch (err) {
+    console.error('ticker read failed:', (err as Error).message);
+    res.status(500).json({ error: 'ticker unavailable' });
+  }
 });
 
 mountAdmin(app);

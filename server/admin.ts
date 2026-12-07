@@ -7,6 +7,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { addManualPost, apiPostingOn, checkPost, editPost, listPosts, markPosted, publishPost, rejectPost, runAgentOnce, xLength } from './marketing.ts';
 import { visitTotals } from './visits.ts';
 import { checkX, xConfigured, xKeyHints } from './xclient.ts';
+import { getTicker, saveTicker } from './ticker.ts';
 
 const failures = new Map<string, { n: number; until: number }>();
 
@@ -33,7 +34,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 
 export function mountAdmin(app: express.Express) {
   const r = express.Router();
-  const guard = [requireAdmin, express.json({ limit: '8kb' })];
+  const guard = [requireAdmin, express.json({ limit: '16kb' })];
   const handle = (fn: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
     try {
       res.json(await fn(req));
@@ -56,7 +57,9 @@ export function mountAdmin(app: express.Express) {
     agent: process.env.MARKETING_ENABLED === '1',
     posts: await listPosts(40),
     visits: await visitTotals(14),
+    ticker: await getTicker(true),
   })));
+  r.post('/api/admin/ticker', ...guard, handle(async (req) => saveTicker(req.body)));
   r.post('/api/admin/check', ...guard, handle(async (req) => ({ problems: checkPost(text(req)), length: xLength(text(req)) })));
   r.post('/api/admin/posts', ...guard, handle(async (req) => addManualPost(text(req))));
   r.post('/api/admin/posts/:id/edit', ...guard, handle(async (req) => editPost(id(req), text(req))));
@@ -101,6 +104,12 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
 <div class="row"><button id="xcheck">Check X connection (posts nothing)</button><span id="xres" class="meta"></span></div>
 <h2>Write a post</h2><div class="card"><textarea id="new" placeholder="Your own post (280 characters; links count as 23)"></textarea>
 <div class="row"><button class="go" id="add">Save as draft</button><span id="newinfo" class="meta"></span></div></div>
+<h2>Moving ticker banner (Research Wire)</h2><div class="card" id="tickerbox">
+<div class="row" style="margin-top:0"><label class="meta">Label <input id="tlabel" style="margin-left:6px;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:7px;padding:5px 8px;width:150px"></label>
+<label class="meta">Loop seconds <input id="tspeed" type="number" min="15" max="120" style="margin-left:6px;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:7px;padding:5px 8px;width:72px"></label></div>
+<div id="titems" style="margin-top:10px"></div>
+<div class="row"><button id="tadd">+ Add message</button><button class="go" id="tsave">Save ticker banner</button><span id="tmsg" class="meta"></span></div>
+</div>
 <h2>Drafts and posts <button id="run" style="margin-left:8px">Check for new drafts now</button></h2><div id="posts"></div>
 <h2>Visitors (last 14 days, by source)</h2><div class="card" id="visits"></div></div>
 </main><script>
@@ -130,7 +139,18 @@ else if(a==='edit')await api('/api/admin/posts/'+p.id+'/edit',{text:t});else awa
 catch(e){msg.className='err msg';msg.textContent=e.message;d.querySelectorAll('button').forEach(x=>x.disabled=false)}});
 $('#posts').appendChild(d)}
 const days=Object.keys(s.visits).sort().reverse();const refs=[...new Set(days.flatMap(d=>Object.keys(s.visits[d])))].sort();
-$('#visits').innerHTML=days.length?'<table><tr><th>Day</th>'+refs.map(r=>'<th>'+esc(r)+'</th>').join('')+'<th>Total</th></tr>'+days.map(d=>'<tr><td>'+d+'</td>'+refs.map(r=>'<td>'+(s.visits[d][r]||'')+'</td>').join('')+'<td>'+Object.values(s.visits[d]).reduce((a,b)=>a+b,0)+'</td></tr>').join('')+'</table>':'<p class="meta">No visits counted yet.</p>'}
+$('#visits').innerHTML=days.length?'<table><tr><th>Day</th>'+refs.map(r=>'<th>'+esc(r)+'</th>').join('')+'<th>Total</th></tr>'+days.map(d=>'<tr><td>'+d+'</td>'+refs.map(r=>'<td>'+(s.visits[d][r]||'')+'</td>').join('')+'<td>'+Object.values(s.visits[d]).reduce((a,b)=>a+b,0)+'</td></tr>').join('')+'</table>':'<p class="meta">No visits counted yet.</p>';
+renderTicker(s.ticker)}
+function renderTicker(tk){if(!tk)return;$('#tlabel').value=tk.label||'Research Wire';$('#tspeed').value=tk.speed_seconds||45;const box=$('#titems');box.innerHTML='';(tk.items||[]).forEach((it)=>addTickerRow(it))}
+function addTickerRow(it){const row=document.createElement('div');row.className='row trow';row.style.marginTop='8px';
+row.innerHTML='<input class="ttag" placeholder="Tag (e.g. Overnight Edge)" value="'+esc(it.tag||'')+'" style="width:140px;background:#020617;color:#fbbf24;border:1px solid #334155;border-radius:7px;padding:6px 8px;font-size:12px">'+
+'<input class="ttext" placeholder="Message text shown in ticker (max 280 chars)" value="'+esc(it.text||'')+'" style="flex:1;min-width:220px;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:7px;padding:6px 8px;font-size:13px">'+
+'<label class="meta"><input type="checkbox" class="tact"'+(it.active!==false?' checked':'')+'> on</label>'+
+'<button type="button" class="tdel">Remove</button>';
+row.querySelector('.tdel').onclick=()=>row.remove();$('#titems').appendChild(row)}
+$('#tadd').onclick=()=>addTickerRow({tag:'Note',text:'',active:true});
+$('#tsave').onclick=async()=>{$('#tmsg').textContent='saving...';try{const items=[...document.querySelectorAll('#titems .trow')].map((r,i)=>({id:'msg_'+(i+1),tag:r.querySelector('.ttag').value.trim(),text:r.querySelector('.ttext').value.trim(),active:r.querySelector('.tact').checked})).filter(x=>x.text);
+const saved=await api('/api/admin/ticker',{label:$('#tlabel').value.trim(),speed_seconds:Number($('#tspeed').value)||45,items});renderTicker(saved);$('#tmsg').className='ok meta';$('#tmsg').textContent='saved ('+saved.items.filter(x=>x.active).length+' active)'}catch(e){$('#tmsg').className='err meta';$('#tmsg').textContent=e.message}};
 let t;$('#new').oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{const c=await api('/api/admin/check',{text:$('#new').value});$('#newinfo').innerHTML=c.length+'/280 '+(c.problems.length?'<span class="err">'+esc(c.problems.join('; '))+'</span>':'')},300)};
 $('#add').onclick=async()=>{try{await api('/api/admin/posts',{text:$('#new').value});$('#new').value='';$('#newinfo').innerHTML='<span class="ok">saved</span>';await load()}catch(e){$('#newinfo').innerHTML='<span class="err">'+esc(e.message)+'</span>'}};
 $('#xcheck').onclick=async()=>{$('#xres').textContent='checking...';try{const c=await api('/api/admin/x-check',{});$('#xres').innerHTML=c.ok?(c.access_level==='read'?'<span class="err">Keys work for @'+esc(c.username)+' but the access token is READ-ONLY: regenerate the Access Token and Secret, then update X_ACCESS_TOKEN and X_ACCESS_SECRET.</span>':'<span class="ok">OK: these keys post as @'+esc(c.username)+(c.access_level?' (token access: '+esc(c.access_level)+')':'')+'</span>'):'<span class="err">'+esc(c.error)+'</span>'}catch(e){$('#xres').innerHTML='<span class="err">'+esc(e.message)+'</span>'}};

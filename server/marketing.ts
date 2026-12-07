@@ -37,8 +37,8 @@ const memory: Post[] = [];
 let memId = 0;
 
 export async function listPosts(limit = 50): Promise<Post[]> {
-  if (!supabaseConfigured()) return [...memory].sort((a, b) => b.id - a.id).slice(0, limit);
-  return sbGet<Post>(`marketing_posts?select=*&order=id.desc&limit=${limit}`);
+  if (!supabaseConfigured()) return [...memory].filter((p) => p.channel === 'x').sort((a, b) => b.id - a.id).slice(0, limit);
+  return sbGet<Post>(`marketing_posts?select=*&channel=eq.x&order=id.desc&limit=${limit}`);
 }
 
 async function getPost(id: number): Promise<Post | null> {

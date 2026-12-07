@@ -76,3 +76,36 @@ export interface Scorecard {
   curve: { night: string; total: number }[];
   nights: Night[];
 }
+
+export type NewsTopic = 'sp500' | 'solana';
+
+export interface NewsArticle {
+  id: string;
+  topic: NewsTopic;
+  cue: string;
+  title: string;
+  source: string;
+  url: string;
+  published_at: string;
+}
+
+export interface NewsSnapshot {
+  updated_at: string;
+  articles: NewsArticle[];
+  counts: { all: number; sp500: number; solana: number };
+  errors: string[];
+}
+
+export interface TickerItem {
+  id: string;
+  tag: string;
+  text: string;
+  active: boolean;
+}
+
+export interface TickerConfig {
+  label: string;
+  speed_seconds: number;
+  updated_at: string;
+  items: TickerItem[];
+}
